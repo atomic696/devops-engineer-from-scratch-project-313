@@ -8,8 +8,7 @@ from fastapi.responses import PlainTextResponse
 sentry_dsn = os.getenv("SENTRY_DSN")
 if sentry_dsn:
     sentry_sdk.init(
-        dsn=sentry_dsn,
-        send_default_pii=True,
+        dsn=sentry_dsn
     )
 
 app = FastAPI()
