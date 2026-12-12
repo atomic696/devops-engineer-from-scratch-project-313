@@ -1,6 +1,6 @@
+import uvicorn
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
-import uvicorn
 
 app = FastAPI()
 
