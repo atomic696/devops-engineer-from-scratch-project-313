@@ -1,0 +1,19 @@
+[project]
+name = "devops-engineer-from-scratch-project-313"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Alex A", email = "letohod@proton.me" }
+]
+requires-python = ">=3.15"
+dependencies = [
+    "fastapi[standard]>=0.168.0",
+]
+
+[project.scripts]
+devops-engineer-from-scratch-project-313 = "devops_engineer_from_scratch_project_313:main"
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"

@@ -10,29 +10,16 @@
 ## Стек
 
 - Python
+- FastAPI / Uvicorn
+- uv
+- Make
 
 ## Установка
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+Для локального запуска потребуются установленные [uv](https://docs.astral.sh/uv/) и `make`.
 
-```bash
-git clone https://github.com/atomic696/devops-engineer-from-scratch-project-313.git
-cd devops-engineer-from-scratch-project-313
-```
+1. Клонируйте репозиторий и перейдите в директорию проекта:
 
-## Использование
-
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
-
----
-
-<details>
-<summary>Автоматические тесты Хекслета</summary>
-
-Тесты запускаются на каждый коммит. За запуск отвечает файл `.github/workflows/hexlet-check.yml` — не удаляйте и не переименовывайте ни его, ни репозиторий.
-
-</details>
-
-## О Хекслете
-
-[Хекслет](https://ru.hexlet.io/) — школа программирования: авторские программы обучения с практикой, поддержкой наставников и реальными проектами, которые остаются в резюме. Этот репозиторий — один из таких проектов.
+   ```bash
+   git clone [https://github.com/atomic696/devops-engineer-from-scratch-project-313.git](https://github.com/atomic696/devops-engineer-from-scratch-project-313.git)
+   cd devops-engineer-from-scratch-project-313
