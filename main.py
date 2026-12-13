@@ -1,11 +1,12 @@
 from contextlib import asynccontextmanager
+import json
 import os
 
-from fastapi import Depends, FastAPI, HTTPException, Response, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.responses import PlainTextResponse, RedirectResponse
 import sentry_sdk
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from db import get_session, init_db
 from schemas import Link, LinkCreate, LinkResponse, LinkUpdate
@@ -26,6 +27,36 @@ def to_link_response(link: Link) -> LinkResponse:
         short_name=link.short_name,
         short_url=f"{get_base_url()}/r/{link.short_name}",
     )
+
+
+def parse_range_param(range_param: str | None) -> tuple[int, int] | None:
+    if range_param is None:
+        return None
+    try:
+        parsed = json.loads(range_param)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid range format, expected [start, end]",
+        ) from exc
+
+    if (
+        not isinstance(parsed, list)
+        or len(parsed) != 2
+        or not all(isinstance(item, int) and not isinstance(item, bool) for item in parsed)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid range format, expected [start, end]",
+        )
+
+    start, end = parsed
+    if start < 0 or end < start:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid range bounds",
+        )
+    return start, end
 
 
 @asynccontextmanager
@@ -52,8 +83,34 @@ def sentry_debug():
     response_model=list[LinkResponse],
     status_code=status.HTTP_200_OK,
 )
-def list_links(session: Session = Depends(get_session)):
-    links = session.exec(select(Link).order_by(Link.id)).all()
+def list_links(
+    response: Response,
+    range_param: str | None = Query(default=None, alias="range"),
+    session: Session = Depends(get_session),
+):
+    total = session.exec(select(func.count()).select_from(Link)).one()
+    parsed_range = parse_range_param(range_param)
+
+    if total == 0:
+        response.headers["Content-Range"] = "links 0-0/0"
+        return []
+
+    if parsed_range is None:
+        links = session.exec(select(Link).order_by(Link.id)).all()
+        response.headers["Content-Range"] = f"links 0-{total - 1}/{total}"
+        return [to_link_response(item) for item in links]
+
+    start, end = parsed_range
+    if start >= total:
+        response.headers["Content-Range"] = f"links {start}-{end}/{total}"
+        return []
+
+    clamped_end = min(end, total - 1)
+    limit = clamped_end - start + 1
+    links = session.exec(
+        select(Link).order_by(Link.id).offset(start).limit(limit)
+    ).all()
+    response.headers["Content-Range"] = f"links {start}-{clamped_end}/{total}"
     return [to_link_response(item) for item in links]
 
 

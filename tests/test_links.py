@@ -18,6 +18,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    SQLModel.metadata.create_all(test_engine)
     monkeypatch.setattr(db, "engine", test_engine)
 
     def override_get_session() -> Generator[Session, None, None]:
@@ -36,6 +37,7 @@ def test_crud_and_redirect(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     resp = client.get("/api/links")
     assert resp.status_code == 200
     assert resp.json() == []
+    assert resp.headers["Content-Range"] == "links 0-0/0"
 
     create_resp = client.post(
         "/api/links",
@@ -62,6 +64,7 @@ def test_crud_and_redirect(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     list_resp = client.get("/api/links")
     assert list_resp.status_code == 200
     assert len(list_resp.json()) == 1
+    assert list_resp.headers["Content-Range"] == "links 0-0/1"
 
     redir_resp = client.get("/r/exmpl")
     assert redir_resp.status_code == 302
@@ -112,3 +115,35 @@ def test_validation_422(client: TestClient):
     )
     assert bad_put.status_code == 422
     assert "detail" in bad_put.json()
+
+
+def test_list_links_pagination(client: TestClient):
+    for i in range(1, 6):
+        res = client.post(
+            "/api/links",
+            json={"original_url": f"https://example.com/{i}", "short_name": f"link-{i}"},
+        )
+        assert res.status_code == 201
+
+    resp_all = client.get("/api/links")
+    assert resp_all.status_code == 200
+    assert len(resp_all.json()) == 5
+    assert resp_all.headers["Content-Range"] == "links 0-4/5"
+
+    resp_slice = client.get("/api/links", params={"range": "[1, 3]"})
+    assert resp_slice.status_code == 200
+    assert resp_slice.headers["Content-Range"] == "links 1-3/5"
+    assert [item["short_name"] for item in resp_slice.json()] == [
+        "link-2",
+        "link-3",
+        "link-4",
+    ]
+
+    resp_out = client.get("/api/links", params={"range": "[10, 12]"})
+    assert resp_out.status_code == 200
+    assert resp_out.headers["Content-Range"] == "links 10-12/5"
+    assert resp_out.json() == []
+
+    bad_range = client.get("/api/links", params={"range": "[3, 1]"})
+    assert bad_range.status_code == 422
+    assert "detail" in bad_range.json()
