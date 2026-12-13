@@ -1,22 +1,15 @@
 import json
 import os
-from contextlib import asynccontextmanager
-from pathlib import Path
 
-import sentry_sdk
-from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
-from db import get_session, init_db
-from schemas import Link, LinkCreate, LinkResponse, LinkUpdate
+from app.db import get_session
+from app.schemas import Link, LinkCreate, LinkResponse, LinkUpdate
 
-sentry_dsn = os.getenv("SENTRY_DSN")
-if sentry_dsn:
-    sentry_sdk.init(dsn=sentry_dsn)
+router = APIRouter()
 
 
 def get_base_url() -> str:
@@ -32,6 +25,16 @@ def to_link_response(link: Link) -> LinkResponse:
     )
 
 
+def get_link_or_404(session: Session, link_id: int) -> Link:
+    link = session.get(Link, link_id)
+    if not link:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Link not found",
+        )
+    return link
+
+
 def parse_range_param(range_param: str | None) -> tuple[int, int] | None:
     if range_param is None:
         return None
@@ -39,7 +42,7 @@ def parse_range_param(range_param: str | None) -> tuple[int, int] | None:
         parsed = json.loads(range_param)
     except (json.JSONDecodeError, TypeError) as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Invalid range format, expected [start, end]",
         ) from exc
 
@@ -51,48 +54,20 @@ def parse_range_param(range_param: str | None) -> tuple[int, int] | None:
         )
     ):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Invalid range format, expected [start, end]",
         )
 
     start, end = parsed
     if start < 0 or end < start:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Invalid range bounds",
         )
     return start, end
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    init_db()
-    yield
-
-
-app = FastAPI(lifespan=lifespan)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type"],
-    expose_headers=["Content-Range"],
-)
-
-
-@app.get("/ping", response_class=PlainTextResponse)
-def ping():
-    return "pong"
-
-
-@app.get("/sentry-debug")
-def sentry_debug():
-    raise ZeroDivisionError("Sentry test error")
-
-
-@app.get(
+@router.get(
     "/api/links",
     response_model=list[LinkResponse],
     status_code=status.HTTP_200_OK,
@@ -128,7 +103,7 @@ def list_links(
     return [to_link_response(item) for item in links]
 
 
-@app.post(
+@router.post(
     "/api/links",
     response_model=LinkResponse,
     status_code=status.HTTP_201_CREATED,
@@ -151,22 +126,17 @@ def create_link(payload: LinkCreate, session: Session = Depends(get_session)):
     return to_link_response(link)
 
 
-@app.get(
+@router.get(
     "/api/links/{link_id}",
     response_model=LinkResponse,
     status_code=status.HTTP_200_OK,
 )
 def get_link(link_id: int, session: Session = Depends(get_session)):
-    link = session.get(Link, link_id)
-    if not link:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Link not found",
-        )
+    link = get_link_or_404(session, link_id)
     return to_link_response(link)
 
 
-@app.put(
+@router.put(
     "/api/links/{link_id}",
     response_model=LinkResponse,
     status_code=status.HTTP_200_OK,
@@ -176,13 +146,7 @@ def update_link(
     payload: LinkUpdate,
     session: Session = Depends(get_session),
 ):
-    link = session.get(Link, link_id)
-    if not link:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Link not found",
-        )
-
+    link = get_link_or_404(session, link_id)
     link.original_url = str(payload.original_url)
     link.short_name = payload.short_name
     session.add(link)
@@ -198,21 +162,15 @@ def update_link(
     return to_link_response(link)
 
 
-@app.delete("/api/links/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/api/links/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_link(link_id: int, session: Session = Depends(get_session)):
-    link = session.get(Link, link_id)
-    if not link:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Link not found",
-        )
-
+    link = get_link_or_404(session, link_id)
     session.delete(link)
     session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@app.get("/r/{short_name}")
+@router.get("/r/{short_name}")
 def redirect_to_original(short_name: str, session: Session = Depends(get_session)):
     link = session.exec(select(Link).where(Link.short_name == short_name)).first()
     if not link:
@@ -221,8 +179,3 @@ def redirect_to_original(short_name: str, session: Session = Depends(get_session
             detail="Short link not found",
         )
     return RedirectResponse(url=link.original_url, status_code=status.HTTP_302_FOUND)
-
-
-public_dir = Path(__file__).resolve().parent / "public"
-if public_dir.is_dir():
-    app.mount("/", StaticFiles(directory=public_dir, html=True), name="public")

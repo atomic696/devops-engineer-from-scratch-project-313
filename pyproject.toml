@@ -15,12 +15,13 @@ dependencies = [
     "sqlmodel>=0.0.50",
 ]
 
-[project.scripts]
-devops-engineer-from-scratch-project-313 = "devops_engineer_from_scratch_project_313:main"
-
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "app"
+module-root = ""
 
 [dependency-groups]
 dev = [

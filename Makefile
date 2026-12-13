@@ -1,7 +1,7 @@
 .PHONY: run ui dev test lint build
 
 run:
-	uv run uvicorn main:app --host 0.0.0.0 --port 8080
+	uv run uvicorn app.main:app --host 0.0.0.0 --port 8080
 
 ui:
 	npx start-hexlet-devops-deploy-crud-frontend
