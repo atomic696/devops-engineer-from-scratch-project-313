@@ -1,7 +1,7 @@
 from collections.abc import Generator
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -10,7 +10,7 @@ from main import app
 
 
 @pytest.fixture()
-def client(monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]:
+def client(monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient]:
     import db
 
     test_engine = create_engine(
@@ -21,7 +21,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]
     SQLModel.metadata.create_all(test_engine)
     monkeypatch.setattr(db, "engine", test_engine)
 
-    def override_get_session() -> Generator[Session, None, None]:
+    def override_get_session() -> Generator[Session]:
         with Session(test_engine) as session:
             yield session
 
@@ -76,7 +76,9 @@ def test_crud_and_redirect(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     )
     assert put_resp.status_code == 200
     assert put_resp.json()["short_name"] == "exmpl-new"
-    assert put_resp.json()["short_url"] == "https://example-app.up.railway.app/r/exmpl-new"
+    assert (
+        put_resp.json()["short_url"] == "https://example-app.up.railway.app/r/exmpl-new"
+    )
 
     del_resp = client.delete(f"/api/links/{link_id}")
     assert del_resp.status_code == 204
@@ -87,7 +89,10 @@ def test_crud_and_redirect(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     assert (
         client.put(
             f"/api/links/{link_id}",
-            json={"original_url": "https://example.com/long-url", "short_name": "exmpl"},
+            json={
+                "original_url": "https://example.com/long-url",
+                "short_name": "exmpl",
+            },
         ).status_code
         == 404
     )
@@ -121,7 +126,10 @@ def test_list_links_pagination(client: TestClient):
     for i in range(1, 6):
         res = client.post(
             "/api/links",
-            json={"original_url": f"https://example.com/{i}", "short_name": f"link-{i}"},
+            json={
+                "original_url": f"https://example.com/{i}",
+                "short_name": f"link-{i}",
+            },
         )
         assert res.status_code == 201
 

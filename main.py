@@ -1,10 +1,11 @@
-from contextlib import asynccontextmanager
 import json
 import os
+from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
-from fastapi.responses import PlainTextResponse, RedirectResponse
 import sentry_sdk
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse, RedirectResponse
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
@@ -43,7 +44,9 @@ def parse_range_param(range_param: str | None) -> tuple[int, int] | None:
     if (
         not isinstance(parsed, list)
         or len(parsed) != 2
-        or not all(isinstance(item, int) and not isinstance(item, bool) for item in parsed)
+        or not all(
+            isinstance(item, int) and not isinstance(item, bool) for item in parsed
+        )
     ):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -66,6 +69,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type"],
+    expose_headers=["Content-Range"],
+)
 
 
 @app.get("/ping", response_class=PlainTextResponse)
