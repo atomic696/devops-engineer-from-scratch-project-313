@@ -1,11 +1,13 @@
 import json
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import sentry_sdk
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
@@ -219,3 +221,8 @@ def redirect_to_original(short_name: str, session: Session = Depends(get_session
             detail="Short link not found",
         )
     return RedirectResponse(url=link.original_url, status_code=status.HTTP_302_FOUND)
+
+
+public_dir = Path(__file__).resolve().parent / "public"
+if public_dir.is_dir():
+    app.mount("/", StaticFiles(directory=public_dir, html=True), name="public")

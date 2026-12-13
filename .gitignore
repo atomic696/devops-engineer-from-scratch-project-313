@@ -1,14 +1,17 @@
-# Локальные секреты и переменные окружения
-.env
-
-# Python / uv / pytest
 __pycache__/
 *.py[cod]
 *$py.class
-.venv/
-.pytest_cache/
-.coverage
-htmlcov/
+*.egg-info/
 dist/
 build/
-*.egg-info/node_modules/
+.eggs/
+.venv/
+venv/
+.env
+.env.*
+dev.db
+*.db
+*.sqlite
+*.sqlite3
+node_modules/
+public/

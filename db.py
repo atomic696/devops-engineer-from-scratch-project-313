@@ -20,7 +20,10 @@ def get_database_url() -> str:
 
 
 def create_db_engine() -> Engine:
-    return create_engine(get_database_url(), pool_pre_ping=True)
+    database_url = get_database_url()
+    url = make_url(database_url)
+    connect_args = {"check_same_thread": False} if url.get_backend_name() == "sqlite" else {}
+    return create_engine(database_url, pool_pre_ping=True, connect_args=connect_args)
 
 
 engine: Engine = create_db_engine()
