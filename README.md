@@ -23,7 +23,7 @@
 1. Клонируйте репозиторий и перейдите в директорию проекта:
 
    ```bash
-   git clone [https://github.com/atomic696/devops-engineer-from-scratch-project-313.git](https://github.com/atomic696/devops-engineer-from-scratch-project-313.git)
+   git clone https://github.com/atomic696/devops-engineer-from-scratch-project-313.git
    cd devops-engineer-from-scratch-project-313
    ```
 
